@@ -53,8 +53,15 @@ Sayılar tek bir kontrollü koşunun sonucudur; aynı betiklerle yeniden üretil
   (`hazirla.py` sınıf sırasını taban modelden okur). Böylece yeni 52 sınıf eklenirken
   eski sınıflardaki bilgi yıkılmaz — küçük veriyle geniş sınıf uzayına çıkmanın anahtarı bu.
 - **Veri süzme:** PlantWild'ın tamamı değil, Türkiye'de yetiştirilen ürünlere ait sınıflar
-  programatik olarak süzülür; sınıf başına eğitim/doğrulama ayrımı %95/5'tir ve doğrulama
-  kümesi eğitime asla sızmaz.
+  programatik olarak süzülür; sınıf başına eğitim/doğrulama ayrımı **%90/10**'dur
+  (sabit tohumla, `random.seed(42)`) ve doğrulama kümesi eğitime sızmaz.
+- **Etiketleme yaklaşımı (bilinçli tercih):** PlantWild kaynağı sınıf etiketli ama kutu
+  etiketsizdir. Kutular, taban modelin tahminleriyle **yarı-otomatik (pseudo-labeling)**
+  üretilir; model kutu bulamazsa kare, görüntünün büyük bölümünü kapsayan varsayılan
+  kutuyla etiketlenir. Bu, elle kutulamanın maliyetini sıfırlar ama etiket gürültüsü
+  getirir — ölçümlerdeki doğrulama kümesi de aynı yöntemle etiketlendiği için rakamlar
+  bu sınırlama içinde okunmalıdır. Topluluk doğrulama döngüsünün amacı tam da bu
+  gürültüyü zamanla insan onaylı veriyle değiştirmektir.
 - **Dayanıklı eğitim döngüsü:** `egit.py` her turda ara kayıt alır; kesinti durumunda
   kaldığı turdan devam eder. Apple Silicon (MPS) ve NVIDIA (CUDA) üzerinde aynı betikle çalışır.
 
@@ -131,7 +138,7 @@ Gereksinimler: Python 3.10+, `pip install ultralytics`
 
 1. Veri setlerini indirin (aşağıdaki *Veri kaynakları* bölümü) ve
    `egitim/veri/` altına açın.
-2. Hazırlık betiği fotoğrafları süzer, YOLO formatına çevirir ve %95/5
+2. Hazırlık betiği fotoğrafları süzer, YOLO formatına çevirir ve %90/10
    eğitim/doğrulama olarak böler:
    ```bash
    cd egitim
@@ -143,7 +150,12 @@ Gereksinimler: Python 3.10+, `pip install ultralytics`
    ```
    Varsayılan: 30 tur, 640 piksel, mevcut modelin üzerine aktarım öğrenmesi.
    Apple Silicon'da MPS, NVIDIA'da CUDA kullanır.
-4. Core ML'e çevirme:
+4. Değerlendirme — README'deki tabloyu yeniden üretir (ilk tahmin isabeti,
+   sınıf bazlı dökümle):
+   ```bash
+   python3 degerlendir.py kosu/egitim/weights/best.pt
+   ```
+5. Core ML'e çevirme:
    ```python
    from ultralytics import YOLO
    YOLO("kosu/egitim/weights/best.pt").export(format="coreml", nms=True, imgsz=640)
