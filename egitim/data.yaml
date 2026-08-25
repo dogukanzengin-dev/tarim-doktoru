@@ -1,0 +1,84 @@
+path: veri/hazir
+train: train/images
+val: val/images
+nc: 79
+names:
+- Apple Scab Leaf
+- Apple leaf
+- Apple rust leaf
+- Bell_pepper leaf spot
+- Bell_pepper leaf
+- Blueberry leaf
+- Cherry leaf
+- Corn Gray leaf spot
+- Corn leaf blight
+- Corn rust leaf
+- Peach leaf
+- Potato leaf late blight
+- Potato leaf
+- Raspberry leaf
+- Soyabean leaf
+- Squash Powdery mildew leaf
+- Strawberry leaf
+- Tomato Early blight leaf
+- Tomato Septoria leaf spot
+- Tomato leaf bacterial spot
+- Tomato leaf late blight
+- Tomato leaf mosaic virus
+- Tomato leaf yellow virus
+- Tomato leaf
+- Tomato mold leaf
+- grape leaf black rot
+- grape leaf
+- apple black rot
+- apple mosaic virus
+- apple rust
+- apple scab
+- bell pepper bacterial spot
+- bell pepper blossom end rot
+- bell pepper frogeye leaf spot
+- bell pepper powdery mildew
+- cherry leaf spot
+- cherry powdery mildew
+- citrus canker
+- citrus greening disease
+- corn gray leaf spot
+- corn northern leaf blight
+- corn rust
+- corn smut
+- cucumber angular leaf spot
+- cucumber bacterial wilt
+- cucumber powdery mildew
+- grape black rot
+- grape downy mildew
+- grape leaf spot
+- grapevine leafroll disease
+- peach anthracnose
+- peach brown rot
+- peach leaf curl
+- peach rust
+- peach scab
+- potato early blight
+- potato late blight
+- squash powdery mildew
+- strawberry anthracnose
+- strawberry leaf scorch
+- tomato bacterial leaf spot
+- tomato early blight
+- tomato late blight
+- tomato leaf mold
+- tomato mosaic virus
+- tomato septoria leaf spot
+- tomato yellow leaf curl virus
+- wheat bacterial leaf streak (black chaff)
+- wheat head scab
+- wheat leaf rust
+- wheat loose smut
+- wheat powdery mildew
+- wheat septoria blotch
+- wheat stem rust
+- wheat stripe rust
+- zucchini bacterial wilt
+- zucchini downy mildew
+- zucchini powdery mildew
+- zucchini yellow mosaic virus

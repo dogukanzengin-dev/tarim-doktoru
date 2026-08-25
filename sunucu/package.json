@@ -1,0 +1,19 @@
+{
+  "name": "tarim-doktoru-sunucu",
+  "version": "1.0.0",
+  "description": "Tarım Doktoru topluluk doğrulama sunucusu",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "PolyForm-Noncommercial-1.0.0",
+  "type": "commonjs",
+  "dependencies": {
+    "better-sqlite3": "^13.0.3",
+    "express": "^5.2.1",
+    "multer": "^2.2.0",
+    "sharp": "^0.35.3"
+  }
+}

@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Tarım Doktoru — Yönetim</title>
+<style>
+  body { margin:0; font-family:-apple-system,'Segoe UI',Roboto,sans-serif; background:#f4f8f5; color:#182a20; }
+  header { background:#173d2b; color:#fff; padding:14px 18px; display:flex; align-items:center; gap:14px; flex-wrap:wrap; }
+  header h1 { font-size:18px; margin:0; }
+  header .oz { font-size:13px; opacity:.9; }
+  main { max-width:1100px; margin:0 auto; padding:16px; }
+  .sekmeler { display:flex; gap:8px; margin-bottom:12px; }
+  .sekme { border:none; background:#e2ece6; padding:9px 16px; border-radius:20px; font-weight:600; cursor:pointer; }
+  .sekme.aktif { background:#1f7a4d; color:#fff; }
+  .izgara { display:grid; grid-template-columns:repeat(auto-fill,minmax(260px,1fr)); gap:14px; }
+  .kart { background:#fff; border-radius:12px; box-shadow:0 1px 6px rgba(0,0,0,.1); overflow:hidden; }
+  .kart img { width:100%; height:200px; object-fit:contain; background:#111; cursor:pointer; }
+  .kart .ic { padding:10px 12px; font-size:13px; }
+  .kart .ic b { color:#1f7a4d; }
+  .sebep { background:#fde8e0; color:#8a3016; border-radius:6px; padding:2px 8px; font-size:12px; font-weight:700; display:inline-block; margin-bottom:6px; }
+  .satir { display:flex; gap:8px; margin-top:8px; }
+  button.sil { background:#b3402e; color:#fff; border:none; border-radius:8px; padding:8px 10px; flex:1; cursor:pointer; font-weight:700; }
+  button.kapat { background:#e2ece6; border:none; border-radius:8px; padding:8px 10px; flex:1; cursor:pointer; }
+  .giris { max-width:380px; margin:80px auto; background:#fff; padding:24px; border-radius:14px; box-shadow:0 2px 12px rgba(0,0,0,.12); }
+  .giris input { width:100%; padding:11px; border:1px solid #c9d8cf; border-radius:9px; font-size:15px; box-sizing:border-box; }
+  .giris button { width:100%; margin-top:10px; background:#1f7a4d; color:#fff; border:none; border-radius:9px; padding:11px; font-size:15px; font-weight:700; cursor:pointer; }
+  .bos { text-align:center; color:#5f7268; padding:50px 0; grid-column:1/-1; }
+</style>
+</head>
+<body>
+<div id="uygulama"></div>
+<script>
+let anahtar = localStorage.tdYonetim || "";
+let gorunum = "sikayetler";
+const kok = document.getElementById("uygulama");
+
+function girisEkrani(mesaj) {
+  kok.innerHTML = '<div class="giris"><h3>Yönetim Girişi</h3>' +
+    (mesaj ? '<p style="color:#b3402e">' + mesaj + "</p>" : "") +
+    '<input type="password" id="anahtar" placeholder="Yönetim anahtarı">' +
+    '<button onclick="girisYap()">Giriş</button></div>';
+}
+function girisYap() {
+  anahtar = document.getElementById("anahtar").value.trim();
+  localStorage.tdYonetim = anahtar;
+  yukle();
+}
+
+async function api(yol, secenek) {
+  const r = await fetch(yol, { ...(secenek || {}), headers: {
+    "Content-Type": "application/json", "X-Yonetim-Anahtar": anahtar,
+    ...((secenek || {}).headers || {}) } });
+  if (r.status === 401) { girisEkrani("Anahtar hatalı."); throw new Error("401"); }
+  return r.json();
+}
+
+async function yukle() {
+  if (!anahtar) return girisEkrani();
+  let ozet;
+  try { ozet = await api("/api/yonetim/ozet"); } catch { return; }
+  kok.innerHTML =
+    '<header><h1>Tarım Doktoru — Yönetim</h1>' +
+    '<span class="oz">Açık şikayet: <b>' + ozet.acikSikayet + '</b> • Oylamada: ' + ozet.oylamada +
+    ' • Doğrulamada: ' + ozet.dogrulamada + ' • Kesin: ' + ozet.kesin +
+    ' • Depo: ' + ozet.depoMB + '/1024 MB</span></header>' +
+    '<main><div class="sekmeler">' +
+    '<button class="sekme ' + (gorunum === "sikayetler" ? "aktif" : "") + '" onclick="gec(\'sikayetler\')">Şikayetler</button>' +
+    '<button class="sekme ' + (gorunum === "vakalar" ? "aktif" : "") + '" onclick="gec(\'vakalar\')">Tüm Fotoğraflar</button>' +
+    '</div><div class="izgara" id="liste"></div></main>';
+  gorunum === "sikayetler" ? sikayetleriYukle() : vakalariYukle();
+}
+function gec(g) { gorunum = g; yukle(); }
+
+async function sikayetleriYukle() {
+  const veri = await api("/api/yonetim/sikayetler");
+  const l = document.getElementById("liste");
+  if (!veri.length) { l.innerHTML = '<div class="bos">Açık şikayet yok.</div>'; return; }
+  l.innerHTML = veri.map(s =>
+    '<div class="kart">' +
+    (s.foto ? '<img src="/foto/' + s.foto + '" onclick="window.open(\'/foto/' + s.foto + '\')">' : "") +
+    '<div class="ic"><span class="sebep">' + k(s.sebep) + "</span>" +
+    (s.detay ? "<div>" + k(s.detay) + "</div>" : "") +
+    "<div><b>" + k(s.bitki || "?") + "</b> — " + k(s.teshis || "teşhis yok") +
+    (s.il ? " — " + k(s.il) : "") + " — " + k(s.vakaDurum || "vaka silinmiş") + "</div>" +
+    "<div>" + new Date(s.zaman).toLocaleString("tr-TR") + "</div>" +
+    '<div class="satir">' +
+    (s.vakaDurum ? '<button class="sil" onclick="vakaSil(\'' + s.vaka_id + '\')">Fotoğrafı Sil</button>' : "") +
+    '<button class="kapat" onclick="sikayetKapat(' + s.id + ')">Sorun Yok</button>' +
+    "</div></div></div>").join("");
+}
+
+async function vakalariYukle() {
+  const veri = await api("/api/yonetim/vakalar");
+  const l = document.getElementById("liste");
+  if (!veri.length) { l.innerHTML = '<div class="bos">Hiç vaka yok.</div>'; return; }
+  l.innerHTML = veri.map(v =>
+    '<div class="kart"><img src="/foto/' + v.foto + '" onclick="window.open(\'/foto/' + v.foto + '\')">' +
+    '<div class="ic"><div><b>' + k(v.bitki || "?") + "</b> — " +
+    k(v.sonuc || v.aday || v.model_tahmini || "teşhis yok") + "</div>" +
+    "<div>" + k(v.durum) + (v.il ? " — " + k(v.il) : "") + " — " +
+    new Date(v.olusturma).toLocaleDateString("tr-TR") + "</div>" +
+    '<div class="satir"><button class="sil" onclick="vakaSil(\'' + v.id + '\')">Sil</button></div>' +
+    "</div></div>").join("");
+}
+
+async function vakaSil(id) {
+  if (!confirm("Bu vaka, fotoğrafı ve oylarıyla birlikte kalıcı silinecek. Emin misin?")) return;
+  await api("/api/yonetim/vaka/" + id, { method: "DELETE" });
+  yukle();
+}
+async function sikayetKapat(id) {
+  await api("/api/yonetim/sikayet/" + id + "/kapat", { method: "POST" });
+  yukle();
+}
+function k(s) { const d = document.createElement("div"); d.textContent = s ?? ""; return d.innerHTML; }
+yukle();
+</script>
+</body>
+</html>

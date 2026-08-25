@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tarım Doktoru — Topluluk Teşhisi</title>
+<style>
+  :root { --yesil:#1f7a4d; --yesil2:#2e9d68; --zemin:#f4f8f5; --kart:#ffffff; --metin:#182a20; --gri:#5f7268; }
+  * { box-sizing:border-box; margin:0; }
+  body { font-family:-apple-system,'Segoe UI',Roboto,sans-serif; background:var(--zemin); color:var(--metin); }
+  .kahraman { background:linear-gradient(135deg,#1f7a4d,#2e9d68); color:#fff; padding:26px 20px 22px; }
+  .kahraman .ic { max-width:980px; margin:0 auto; }
+  .marka { display:flex; align-items:center; gap:12px; }
+  .marka .logo { width:44px; height:44px; background:#fff; border-radius:12px; display:flex; align-items:center; justify-content:center; }
+  .marka h1 { font-size:24px; font-weight:800; letter-spacing:-.3px; }
+  .kahraman p { margin-top:10px; font-size:15px; opacity:.95; max-width:640px; line-height:1.5; }
+  .kahraman nav { margin-top:14px; display:flex; gap:10px; flex-wrap:wrap; }
+  .kahraman nav a { color:#fff; background:rgba(255,255,255,.16); border:1px solid rgba(255,255,255,.35);
+    text-decoration:none; padding:8px 16px; border-radius:20px; font-size:14px; }
+  .sekmeler { display:flex; gap:8px; padding:16px 20px 0; max-width:980px; margin:0 auto; flex-wrap:wrap; }
+  .sekme { border:none; background:#e2ece6; color:var(--metin); padding:10px 18px; border-radius:22px;
+    font-size:15px; font-weight:600; cursor:pointer; }
+  .sekme.aktif { background:var(--yesil); color:#fff; }
+  main { max-width:980px; margin:0 auto; padding:14px 20px 60px; }
+  .izgara { display:grid; grid-template-columns:repeat(auto-fill,minmax(300px,1fr)); gap:16px; margin-top:8px; }
+  .kart { background:var(--kart); border-radius:16px; box-shadow:0 2px 10px rgba(23,61,43,.08); overflow:hidden;
+    display:flex; flex-direction:column; }
+  .kart img { width:100%; height:240px; object-fit:contain; background:#101c14; cursor:zoom-in; }
+  #buyutec { position:fixed; inset:0; background:rgba(8,14,10,.93); display:none;
+             align-items:center; justify-content:center; z-index:1000; cursor:zoom-out; }
+  #buyutec.acik { display:flex; }
+  #buyutec img { max-width:96vw; max-height:92vh; border-radius:8px; box-shadow:0 8px 40px rgba(0,0,0,.6); }
+  #buyutec .kapat { position:fixed; top:14px; right:18px; color:#fff; font-size:34px; line-height:1;
+             background:none; border:none; cursor:pointer; }
+  .kart .ic { padding:14px; display:flex; flex-direction:column; gap:10px; flex:1; }
+  .rozetler { display:flex; flex-wrap:wrap; gap:6px; }
+  .rozet { background:#eaf3ee; color:#215c40; border-radius:8px; padding:3px 10px; font-size:12.5px; font-weight:600; }
+  .rozet.turuncu { background:#fdf0e0; color:#9a5b12; }
+  .rozet.yesil { background:var(--yesil); color:#fff; }
+  .secenekler { display:flex; flex-wrap:wrap; gap:6px; }
+  .secenek { border:1.5px solid #cfe0d6; background:#fff; border-radius:18px; padding:7px 13px;
+    font-size:13.5px; cursor:pointer; transition:.15s; }
+  .secenek:hover { border-color:var(--yesil); }
+  .secenek.secili { background:var(--yesil); border-color:var(--yesil); color:#fff; }
+  .buton { background:var(--yesil); color:#fff; border:none; border-radius:12px; padding:12px;
+    font-size:15px; font-weight:700; cursor:pointer; width:100%; }
+  .buton:disabled { opacity:.45; cursor:default; }
+  .buton.kirmizi { background:#b3402e; }
+  .buton.ikili { width:auto; flex:1; }
+  .cubuk { background:#e7efe9; border-radius:7px; height:24px; position:relative; overflow:hidden; }
+  .cubuk > span { position:absolute; inset:0 auto 0 0; background:#8fc3a8; }
+  .cubuk > label { position:relative; z-index:1; padding:0 9px; font-size:12.5px; line-height:24px; }
+  .bos { text-align:center; color:var(--gri); padding:60px 0; grid-column:1/-1; }
+  .not { font-size:12.5px; color:var(--gri); line-height:1.4; }
+  .satir { display:flex; gap:8px; }
+</style>
+</head>
+<body>
+<div class="kahraman"><div class="ic">
+  <div class="marka">
+    <div class="logo"><svg width="30" height="30" viewBox="0 0 24 24"><path d="M12 2.6C7.2 6.7 5.2 9.9 5.2 13.4a6.8 6.8 0 0 0 13.6 0C18.8 9.9 16.8 6.7 12 2.6Z" fill="#1f7a4d"/><rect x="11.2" y="10" width="1.6" height="7.4" rx=".8" fill="#fff"/><rect x="8.3" y="12.9" width="7.4" height="1.6" rx=".8" fill="#fff"/></svg></div>
+    <h1>Tarım Doktoru</h1>
+  </div>
+  <p>Çiftçilerin gönderdiği yaprak fotoğraflarına birlikte teşhis koyuyoruz. Aynı teşhiste
+  <b>5 kişi</b> birleşince vaka doğrulama testine geçer; testte de <b>5 onay</b> alırsa
+  <b>kesin veri</b> olur ve açık kaynak yapay zeka modelinin eğitiminde kullanılır.</p>
+  <nav>
+    <a href="/harita.html">Hastalık Haritası</a>
+    <a href="/sartlar.html">Katılım Şartları</a>
+  </nav>
+</div></div>
+
+<div class="sekmeler">
+  <button class="sekme aktif" data-durum="oylamada">Teşhis Bekleyen</button>
+  <button class="sekme" data-durum="dogrulamada">Doğrulama Testi</button>
+  <button class="sekme" data-durum="kesin">Kesinleşen</button>
+</div>
+
+<main><div class="izgara" id="liste"></div></main>
+<div id="buyutec" onclick="buyutecKapat()"><button class="kapat">×</button><img id="buyutec-img" alt=""></div>
+
+<script>
+const oylayanKimlik = localStorage.tdKimlik || (localStorage.tdKimlik = crypto.randomUUID());
+let durum = "oylamada";
+const secimler = {};   // vaka id -> seçilen teşhis
+
+async function yukle() {
+  const r = await fetch("/api/vakalar?durum=" + durum);
+  const vakalar = await r.json();
+  const kok = document.getElementById("liste");
+  kok.innerHTML = "";
+  if (!vakalar.length) {
+    const m = { oylamada: "Şu an teşhis bekleyen vaka yok.",
+                dogrulamada: "Şu an doğrulama testinde vaka yok.",
+                kesin: "Henüz kesinleşen vaka yok." };
+    kok.innerHTML = '<div class="bos">' + m[durum] + "</div>";
+    return;
+  }
+  for (const v of vakalar) kok.appendChild(kartYap(v));
+}
+
+function kartYap(v) {
+  const d = document.createElement("div");
+  d.className = "kart";
+  const tarih = new Date(v.olusturma).toLocaleDateString("tr-TR");
+  let rozetler = '<span class="rozet">' + kacir(v.bitki || "Bilinmeyen ürün") + "</span>" +
+    (v.il ? '<span class="rozet">' + kacir(v.il) + "</span>" : "") +
+    '<span class="rozet">' + tarih + "</span>";
+  if (v.model_tahmini && durum === "oylamada")
+    rozetler += '<span class="rozet turuncu">Model: ' + kacir(v.model_tahmini) + "</span>";
+  if (durum === "dogrulamada")
+    rozetler += '<span class="rozet turuncu">Aday: ' + kacir(v.aday) + "</span>";
+  if (durum === "kesin")
+    rozetler += '<span class="rozet yesil">Kesin: ' + kacir(v.sonuc) + "</span>";
+
+  let govde = "";
+  if (durum === "oylamada") {
+    const secenekler = v.secenekler || [];
+    govde = '<div class="secenekler">' + secenekler.map(s =>
+      '<span class="secenek" data-vaka="' + v.id + '" data-teshis="' + kacir(s) + '">' + kacir(s) + "</span>").join("") +
+      '</div><button class="buton" onclick="oyVer(\'' + v.id + '\')">Teşhisimi Gönder</button>' +
+      cubuklar(v.asama1, 5);
+  } else if (durum === "dogrulamada") {
+    const onay = v.asama2.oylar.find(o => o.teshis === "onay");
+    govde = '<div class="not">Topluluk bu vakaya <b>' + kacir(v.aday) + '</b> dedi. Katılıyor musunuz?</div>' +
+      '<div class="satir">' +
+      '<button class="buton ikili" onclick="dogrula(\'' + v.id + '\',\'onay\')">Evet, doğru</button>' +
+      '<button class="buton ikili kirmizi" onclick="dogrula(\'' + v.id + '\',\'hayir\')">Hayır, değil</button>' +
+      "</div>" +
+      '<div class="not">' + (onay ? onay.n : 0) + "/5 onay toplandı</div>";
+  } else {
+    govde = '<div class="not">Bu vaka topluluk tarafından iki aşamada doğrulandı; açık eğitim veri setine girdi.</div>';
+  }
+
+  govde += '<div class="not" style="text-align:right"><a href="#" onclick="bildir(\'' + v.id +
+    '\');return false" style="color:#9a5b12">Sorun bildir</a></div>';
+  d.innerHTML = '<img loading="lazy" src="/foto/' + v.foto + '"><div class="ic"><div class="rozetler">' +
+    rozetler + "</div>" + govde + "</div>";
+  d.querySelector("img").onclick = () => buyutecAc("/foto/" + v.foto);
+  d.querySelectorAll(".secenek").forEach(el => el.onclick = () => {
+    d.querySelectorAll(".secenek").forEach(x => x.classList.remove("secili"));
+    el.classList.add("secili");
+    secimler[el.dataset.vaka] = el.dataset.teshis;
+  });
+  return d;
+}
+
+function cubuklar(a, hedef) {
+  if (!a || !a.toplam) return '<div class="not">Henüz oy yok — ilk teşhisi siz koyun.</div>';
+  let s = "";
+  for (const o of a.oylar.slice(0, 3)) {
+    const y = Math.round(100 * o.n / a.toplam);
+    s += '<div class="cubuk"><span style="width:' + y + '%"></span><label>' +
+      kacir(o.teshis) + " — " + o.n + " oy</label></div>";
+  }
+  return s + '<div class="not">' + a.toplam + " oy • kesinleşme için aynı teşhiste " + hedef + " oy gerekir</div>";
+}
+
+async function oyVer(id) {
+  const teshis = secimler[id];
+  if (!teshis) { alert("Önce bir teşhis seçin."); return; }
+  const r = await fetch("/api/vaka/" + id + "/oy", {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ teshis, oylayan: oylayanKimlik })
+  });
+  const j = await r.json();
+  if (j.hata) alert(j.hata);
+  yukle();
+}
+
+async function dogrula(id, karar) {
+  const govde = { karar, oylayan: oylayanKimlik };
+  if (karar === "hayir") {
+    const alt = prompt("Sizce doğru teşhis ne? (boş bırakabilirsiniz)");
+    if (alt === null) return;
+    govde.alternatif = alt;
+  }
+  const r = await fetch("/api/vaka/" + id + "/dogrula", {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(govde)
+  });
+  const j = await r.json();
+  if (j.hata) alert(j.hata);
+  yukle();
+}
+
+async function bildir(id) {
+  const sebepler = await fetch("/api/sikayet-sebepleri").then(r => r.json());
+  const secim = prompt("Sorun nedir?\n" + sebepler.map((s, i) => (i + 1) + ") " + s).join("\n") + "\n\nNumara girin:");
+  if (!secim) return;
+  const sebep = sebepler[parseInt(secim) - 1];
+  if (!sebep) { alert("Geçersiz seçim."); return; }
+  const r = await fetch("/api/vaka/" + id + "/bildir", {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ sebep, bildiren: oylayanKimlik })
+  });
+  const j = await r.json();
+  alert(j.ok ? "Bildiriminiz alındı, incelenecek. Teşekkürler." : (j.hata || "Hata"));
+}
+
+document.querySelectorAll(".sekme").forEach(b => b.onclick = () => {
+  document.querySelectorAll(".sekme").forEach(s => s.classList.remove("aktif"));
+  b.classList.add("aktif"); durum = b.dataset.durum; yukle();
+});
+function kacir(s) { const d = document.createElement("div"); d.textContent = s ?? ""; return d.innerHTML; }
+function buyutecAc(src) {
+  document.getElementById("buyutec-img").src = src;
+  document.getElementById("buyutec").classList.add("acik");
+}
+function buyutecKapat() { document.getElementById("buyutec").classList.remove("acik"); }
+document.addEventListener("keydown", e => { if (e.key === "Escape") buyutecKapat(); });
+yukle();
+</script>
+</body>
+</html>

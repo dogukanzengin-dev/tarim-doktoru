@@ -1,0 +1,18 @@
+# Derleme ve araç çıktıları
+ios/BitkiTeshis.xcodeproj/
+ios/build/
+ios/Sources/Info.plist
+ios/Resources/Model/
+node_modules/
+__pycache__/
+.venv/
+
+# Çalışma verileri (asla depoya girmez)
+sunucu/tarim-doktoru.db*
+sunucu/public/foto/
+sunucu/tmp-yukleme/
+sunucu/.yonetim-anahtar
+egitim/veri/
+egitim/kosu/
+*.log
+.DS_Store

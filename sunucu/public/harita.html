@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tarım Doktoru — Hastalık Haritası</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+  body { margin:0; font-family:-apple-system,'Segoe UI',Roboto,sans-serif; }
+  header { background:linear-gradient(135deg,#1f7a4d,#2e9d68); color:#fff; padding:14px 18px; display:flex; align-items:center; gap:10px; }
+  header h1 { font-size:18px; margin:0; font-weight:800; }
+  header a { color:#fff; margin-left:auto; text-decoration:none; font-size:14px; background:rgba(255,255,255,.16);
+             border:1px solid rgba(255,255,255,.35); padding:6px 14px; border-radius:18px; }
+  #harita { height:calc(100vh - 58px); }
+  .il-kapsul { display:inline-flex; align-items:center; gap:7px; background:#1f7a4d; color:#fff;
+               border-radius:20px; padding:4px 13px 4px 5px; font-size:13px; font-weight:700;
+               box-shadow:0 2px 6px rgba(0,0,0,.35); white-space:nowrap; cursor:pointer; }
+  .il-kapsul .sayi { background:#d97b29; color:#fff; border-radius:50%; min-width:24px; height:24px;
+               display:inline-flex; align-items:center; justify-content:center; font-size:12.5px; }
+  .il-detay { font-size:13px; line-height:1.5; }
+  .il-detay b { color:#1f7a4d; }
+  .leaflet-div-icon { background:transparent; border:none; }
+</style>
+</head>
+<body>
+<header><h1>Hastalık Haritası</h1><a href="/">← Oylama sayfası</a></header>
+<div id="harita"></div>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+const ILLER = {"Adana":[37.0,35.32],"Adıyaman":[37.76,38.28],"Afyonkarahisar":[38.76,30.54],"Ağrı":[39.72,43.05],
+"Amasya":[40.65,35.83],"Ankara":[39.93,32.86],"Antalya":[36.89,30.71],"Artvin":[41.18,41.82],"Aydın":[37.85,27.85],
+"Balıkesir":[39.65,27.89],"Bilecik":[40.15,29.98],"Bingöl":[38.88,40.5],"Bitlis":[38.4,42.11],"Bolu":[40.74,31.61],
+"Burdur":[37.72,30.29],"Bursa":[40.19,29.06],"Çanakkale":[40.15,26.41],"Çankırı":[40.6,33.62],"Çorum":[40.55,34.95],
+"Denizli":[37.77,29.09],"Diyarbakır":[37.91,40.24],"Edirne":[41.68,26.56],"Elazığ":[38.68,39.22],"Erzincan":[39.75,39.49],
+"Erzurum":[39.9,41.27],"Eskişehir":[39.78,30.52],"Gaziantep":[37.07,37.38],"Giresun":[40.91,38.39],"Gümüşhane":[40.46,39.48],
+"Hakkari":[37.58,43.74],"Hatay":[36.4,36.35],"Isparta":[37.77,30.56],"Mersin":[36.8,34.63],"İstanbul":[41.01,28.98],
+"İzmir":[38.42,27.13],"Kars":[40.62,43.1],"Kastamonu":[41.38,33.78],"Kayseri":[38.73,35.49],"Kırklareli":[41.73,27.22],
+"Kırşehir":[39.15,34.16],"Kocaeli":[40.85,29.88],"Konya":[37.87,32.48],"Kütahya":[39.42,29.98],"Malatya":[38.35,38.31],
+"Manisa":[38.61,27.43],"Kahramanmaraş":[37.58,36.93],"Mardin":[37.31,40.74],"Muğla":[37.22,28.36],"Muş":[38.95,41.75],
+"Nevşehir":[38.62,34.71],"Niğde":[37.97,34.68],"Ordu":[40.98,37.88],"Rize":[41.02,40.52],"Sakarya":[40.69,30.44],
+"Samsun":[41.29,36.33],"Siirt":[37.93,41.94],"Sinop":[42.03,35.15],"Sivas":[39.75,37.02],"Tekirdağ":[40.98,27.51],
+"Tokat":[40.31,36.55],"Trabzon":[41.0,39.72],"Tunceli":[39.11,39.55],"Şanlıurfa":[37.16,38.79],"Uşak":[38.68,29.4],
+"Van":[38.49,43.38],"Yozgat":[39.82,34.8],"Zonguldak":[41.45,31.79],"Aksaray":[38.37,34.03],"Bayburt":[40.26,40.22],
+"Karaman":[37.18,33.22],"Kırıkkale":[39.85,33.51],"Batman":[37.88,41.13],"Şırnak":[37.52,42.45],"Bartın":[41.63,32.34],
+"Ardahan":[41.11,42.7],"Iğdır":[39.92,44.04],"Yalova":[40.65,29.27],"Karabük":[41.2,32.62],"Kilis":[36.72,37.12],
+"Osmaniye":[37.07,36.25],"Düzce":[40.84,31.16]};
+
+const harita = L.map("harita").setView([39.0, 35.3], 6);
+L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",
+  { attribution: "© OpenStreetMap katkıcıları", maxZoom: 18 }).addTo(harita);
+
+const ilKatmani = L.layerGroup();
+const noktaKatmani = L.layerGroup();
+const ESIK_ZOOM = 8; // bu ve üstü: tekil vakalar; altı: il istatistikleri
+
+let ilVerisi = {}, noktalar = [];
+
+async function veriYukle() {
+  const [i, n] = await Promise.all([
+    fetch("/api/harita/iller").then(r => r.json()),
+    fetch("/api/harita/noktalar").then(r => r.json()),
+  ]);
+  ilVerisi = i; noktalar = n;
+  ilKatmaniKur(); noktaKatmaniKur(); katmanSec();
+}
+
+function ilKatmaniKur() {
+  ilKatmani.clearLayers();
+  for (const [il, veri] of Object.entries(ilVerisi)) {
+    const koord = ILLER[il]; if (!koord) continue;
+    const ikon = L.divIcon({
+      html: '<div class="il-kapsul"><span class="sayi">' + veri.toplam + "</span>" + kacir(il) + "</div>",
+      iconSize: null, iconAnchor: [40, 16],
+    });
+    const m = L.marker(koord, { icon: ikon });
+    const satirlar = veri.teshisler.map(t => kacir(t.teshis) + " — <b>%" + t.yuzde + "</b>").join("<br>");
+    m.bindPopup('<div class="il-detay"><b>' + kacir(il) + "</b> · " + veri.toplam + " vaka<br>" + satirlar + "</div>");
+    ilKatmani.addLayer(m);
+  }
+}
+
+function noktaKatmaniKur() {
+  noktaKatmani.clearLayers();
+  for (const v of noktalar) {
+    const renk = v.durum === "kesin" ? "#1f7a4d" : "#d97b29";
+    const m = L.circleMarker([v.enlem, v.boylam], { radius: 8, color: renk, fillColor: renk, fillOpacity: .85 });
+    const tarih = new Date(v.olusturma).toLocaleDateString("tr-TR");
+    m.bindPopup("<b>" + kacir(v.teshis || "?") + "</b><br>" +
+      (v.bitki ? kacir(v.bitki) + "<br>" : "") + (v.il ? kacir(v.il) + " — " : "") + tarih +
+      "<br>" + (v.durum === "kesin" ? "Topluluk onaylı" : "Model tahmini" +
+      (v.model_guven ? " (%" + Math.round(v.model_guven * 100) + ")" : "")) +
+      '<br><a href="#" style="color:#9a5b12" onclick="bildir(\'' + kacir(v.id) + '\');return false">Sorun bildir</a>');
+    noktaKatmani.addLayer(m);
+  }
+}
+
+function katmanSec() {
+  if (harita.getZoom() >= ESIK_ZOOM) {
+    harita.removeLayer(ilKatmani); noktaKatmani.addTo(harita);
+  } else {
+    harita.removeLayer(noktaKatmani); ilKatmani.addTo(harita);
+  }
+}
+harita.on("zoomend", katmanSec);
+function kacir(s) { const d = document.createElement("div"); d.textContent = s ?? ""; return d.innerHTML; }
+
+async function bildir(id) {
+  const sebepler = await (await fetch("/api/sikayet-sebepleri")).json();
+  const secim = prompt("Sorun sebebi (numara yazın):\n" +
+    sebepler.map((s, i) => (i + 1) + ") " + s).join("\n"));
+  if (!secim) return;
+  const sebep = sebepler[Number(secim) - 1];
+  if (!sebep) { alert("Geçersiz seçim"); return; }
+  const r = await fetch("/api/vaka/" + id + "/bildir", {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ sebep }),
+  });
+  const j = await r.json();
+  alert(j.ok ? "Bildiriminiz alındı, incelenecek. Teşekkürler." : (j.hata || "Hata"));
+}
+veriYukle();
+</script>
+</body>
+</html>
