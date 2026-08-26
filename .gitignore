@@ -16,3 +16,5 @@ egitim/veri/
 egitim/kosu/
 *.log
 .DS_Store
+sunucu/*.bak*
+sunucu/server.js.orig
