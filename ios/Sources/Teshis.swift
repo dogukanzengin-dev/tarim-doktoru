@@ -127,6 +127,21 @@ enum Teshis {
         "zucchini yellow mosaic virus",
     ]
 
+    // Model yükleme diskten okuma + derleme gerektirdiği için pahalıdır; her teşhiste
+    // yeniden yüklemek yerine ilk erişimde bir kez hesaplanıp önbelleğe alınır.
+    private static let vnModelSonucu: Result<VNCoreMLModel, Error> = {
+        do {
+            guard let url = Bundle.main.url(forResource: "best", withExtension: "mlmodelc") else {
+                throw NSError(domain: "Teshis", code: 1,
+                              userInfo: [NSLocalizedDescriptionKey: "Model dosyası bulunamadı"])
+            }
+            let model = try MLModel(contentsOf: url, configuration: MLModelConfiguration())
+            return .success(try VNCoreMLModel(for: model))
+        } catch {
+            return .failure(error)
+        }
+    }()
+
     // İnsan kanıtı: belirgin yüz ya da güçlü "people/adult" sınıfı.
     // Bitki-kanıtı-zorunlu kapı bilinçli olarak KULLANILMADI: buğday/kahverengi doku
     // yakın çekimleri hem sınıflandırıcıda hem yeşillik testinde bitki kanıtı veremiyor.
@@ -165,13 +180,7 @@ enum Teshis {
             }
         guard let cg = kare.cgImage else { return [] }
 
-        let config = MLModelConfiguration()
-        guard let url = Bundle.main.url(forResource: "best", withExtension: "mlmodelc") else {
-            throw NSError(domain: "Teshis", code: 1,
-                          userInfo: [NSLocalizedDescriptionKey: "Model dosyası bulunamadı"])
-        }
-        let model = try MLModel(contentsOf: url, configuration: config)
-        let vnModel = try VNCoreMLModel(for: model)
+        let vnModel = try vnModelSonucu.get()
         let istek = VNCoreMLRequest(model: vnModel)
         istek.imageCropAndScaleOption = .scaleFill // görüntü zaten 640x640 kare
 
@@ -197,19 +206,5 @@ enum Teshis {
         }
         .filter { $0.guven >= 0.25 }
         .sorted { $0.guven > $1.guven }
-    }
-
-    private static func cgOrientation(_ o: UIImage.Orientation) -> CGImagePropertyOrientation {
-        switch o {
-        case .up: return .up
-        case .down: return .down
-        case .left: return .left
-        case .right: return .right
-        case .upMirrored: return .upMirrored
-        case .downMirrored: return .downMirrored
-        case .leftMirrored: return .leftMirrored
-        case .rightMirrored: return .rightMirrored
-        @unknown default: return .up
-        }
     }
 }

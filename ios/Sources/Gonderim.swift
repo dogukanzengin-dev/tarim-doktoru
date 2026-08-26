@@ -67,6 +67,7 @@ final class Gonderim: NSObject, ObservableObject, CLLocationManagerDelegate {
         var bitki: String?
         var modelTahmini: String?
         var modelGuven: Double?
+        var vakaUuid: String?   // sunucuya idempotent gönderim için (eski kuyruk kayıtlarında yok)
     }
 
     // Vakayı kuyruğa ekle ve hemen göndermeyi dene
@@ -78,7 +79,8 @@ final class Gonderim: NSObject, ObservableObject, CLLocationManagerDelegate {
             try? veri.write(to: self.kuyrukDizini.appendingPathComponent(isim))
             var kayit = Kayit(foto: isim, enlem: loc?.coordinate.latitude,
                               boylam: loc?.coordinate.longitude, il: nil, bitki: bitki,
-                              modelTahmini: modelTahmini, modelGuven: modelGuven)
+                              modelTahmini: modelTahmini, modelGuven: modelGuven,
+                              vakaUuid: UUID().uuidString)
             let kaydet: () -> Void = {
                 let meta = self.kuyrukDizini.appendingPathComponent(isim + ".json")
                 try? JSONEncoder().encode(kayit).write(to: meta)
@@ -100,23 +102,34 @@ final class Gonderim: NSObject, ObservableObject, CLLocationManagerDelegate {
         DispatchQueue.main.async { self.bekleyen = n }
     }
 
+    // Eşzamanlı iki boşaltmanın aynı kayıtları iki kez göndermesini engeller
+    // (ağ geri geldiğinde ve uygulama öne geldiğinde aynı anda tetiklenebiliyordu).
+    private var bosaltmaDevamEdiyor = false
+
     // Kuyruktaki her kaydı sırayla göndermeyi dene; başaranı sil
     func kuyruguDene() {
+        guard !bosaltmaDevamEdiyor else { return }
         let dosyalar = ((try? FileManager.default.contentsOfDirectory(atPath: kuyrukDizini.path)) ?? [])
             .filter { $0.hasSuffix(".json") }
+        guard !dosyalar.isEmpty else { return }
+        bosaltmaDevamEdiyor = true
+        let grup = DispatchGroup()
         for meta in dosyalar {
             let metaURL = kuyrukDizini.appendingPathComponent(meta)
             guard let kayit = try? JSONDecoder().decode(Kayit.self, from: Data(contentsOf: metaURL)),
                   let foto = try? Data(contentsOf: kuyrukDizini.appendingPathComponent(kayit.foto))
             else { try? FileManager.default.removeItem(at: metaURL); continue }
+            grup.enter()
             gonder(kayit: kayit, foto: foto) { basarili in
                 if basarili {
                     try? FileManager.default.removeItem(at: metaURL)
                     try? FileManager.default.removeItem(at: self.kuyrukDizini.appendingPathComponent(kayit.foto))
                     self.sayiGuncelle()
                 }
+                grup.leave()
             }
         }
+        grup.notify(queue: .main) { [weak self] in self?.bosaltmaDevamEdiyor = false }
     }
 
     private func gonder(kayit: Kayit, foto: Data, bitti: @escaping (Bool) -> Void) {
@@ -135,6 +148,7 @@ final class Gonderim: NSObject, ObservableObject, CLLocationManagerDelegate {
         alan("bitki", kayit.bitki)
         alan("model_tahmini", kayit.modelTahmini)
         alan("model_guven", kayit.modelGuven.map { String($0) })
+        alan("vaka_uuid", kayit.vakaUuid)
         g.append("--\(sinir)\r\nContent-Disposition: form-data; name=\"foto\"; filename=\"yaprak.jpg\"\r\nContent-Type: image/jpeg\r\n\r\n".data(using: .utf8)!)
         g.append(foto)
         g.append("\r\n--\(sinir)--\r\n".data(using: .utf8)!)

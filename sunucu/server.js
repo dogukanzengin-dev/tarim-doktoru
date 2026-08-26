@@ -12,10 +12,14 @@ const { execFile } = require("child_process");
 const PORT = process.env.PORT || 4310;
 const ESIK1 = 5, ORAN1 = 0.6;   // 1. aşama: aynı teşhiste birleşme
 const ESIK2 = 5, ORAN2 = 0.8;   // 2. aşama: onay testi
+const IP_CESITLILIK_ESIGI = 4;      // kesinleşme için en az bu kadar farklı ip_ozet gerekir
+const VAKA_ASAMA_IP_OY_SINIRI = 2;  // aynı vaka+aşamaya aynı IP'den en fazla oy
+const GUNLUK_IP_OY_SINIRI = 200;    // IP başına günlük toplam oy (her iki aşama toplamı)
 const PYTHON = path.join(__dirname, "..", ".venv", "bin", "python");
 const sharp = require("sharp");
 
-const FOTO_KOK = path.join(__dirname, "public/foto");
+// Testler ayrı bir foto/tmp dizini kullanabilsin diye (canlı public/foto'ya asla dokunulmamalı).
+const FOTO_KOK = process.env.TARIM_FOTO_KOK || path.join(__dirname, "public/foto");
 const KOTA_BAYT = 1024 * 1024 * 1024;      // toplam foto alanı üst sınırı: 1 GB
 const KOTA_HEDEF = 900 * 1024 * 1024;      // temizlik sonrası inilecek hedef
 const ESKI_VAKA_GUN = 60;                  // hiç oy almamış vakaların ömrü
@@ -42,7 +46,44 @@ const URUNLER = {
 };
 const ORTAK_SECENEK = ["besin eksikliği", "böcek/zararlı hasarı", "diğer", "emin değilim"];
 
-const db = new Database(path.join(__dirname, "tarim-doktoru.db"));
+// 81 il (resmi liste); yükleme ucunda gelen il bu listeye karşı doğrulanır.
+const TURKIYE_ILLERI = new Set([
+  "Adana", "Adıyaman", "Afyonkarahisar", "Ağrı", "Amasya", "Ankara", "Antalya", "Artvin", "Aydın", "Balıkesir",
+  "Bilecik", "Bingöl", "Bitlis", "Bolu", "Burdur", "Bursa", "Çanakkale", "Çankırı", "Çorum", "Denizli",
+  "Diyarbakır", "Edirne", "Elazığ", "Erzincan", "Erzurum", "Eskişehir", "Gaziantep", "Giresun", "Gümüşhane", "Hakkari",
+  "Hatay", "Isparta", "Mersin", "İstanbul", "İzmir", "Kars", "Kastamonu", "Kayseri", "Kırklareli", "Kırşehir",
+  "Kocaeli", "Konya", "Kütahya", "Malatya", "Manisa", "Kahramanmaraş", "Mardin", "Muğla", "Muş", "Nevşehir",
+  "Niğde", "Ordu", "Rize", "Sakarya", "Samsun", "Siirt", "Sinop", "Sivas", "Tekirdağ", "Tokat",
+  "Trabzon", "Tunceli", "Şanlıurfa", "Uşak", "Van", "Yozgat", "Zonguldak", "Aksaray", "Bayburt", "Karaman",
+  "Kırıkkale", "Batman", "Şırnak", "Bartın", "Ardahan", "Iğdır", "Yalova", "Karabük", "Kilis", "Osmaniye", "Düzce",
+]);
+
+// Uygulamanın CoreML modelinin döndürdüğü Türkçe sınıf adları — kaynak: app/Sources/Teshis.swift
+// (turkceAd sözlüğünün değerleri, tekilleştirilmiş). Model güncellenirse burası da elle güncellenmeli.
+const MODEL_SINIFLARI = new Set([
+  "Ahududu — sağlıklı yaprak", "Biber — bakteriyel leke", "Biber — kurbağa gözü yaprak lekesi",
+  "Biber — külleme", "Biber — sağlıklı yaprak", "Biber — yaprak lekesi", "Biber — çiçek burnu çürüklüğü",
+  "Buğday — açık rastık", "Buğday — bakteriyel yaprak çizgisi", "Buğday — başak yanıklığı (fusarium)",
+  "Buğday — kahverengi pas", "Buğday — kara pas (sap pası)", "Buğday — külleme", "Buğday — sarı pas",
+  "Buğday — septoria yaprak lekesi", "Domates — bakteriyel leke", "Domates — erken yanıklık",
+  "Domates — mildiyö (geç yanıklık)", "Domates — mozaik virüsü", "Domates — sarı yaprak kıvırcıklık virüsü",
+  "Domates — sağlıklı yaprak", "Domates — septoria yaprak lekesi", "Domates — yaprak küfü",
+  "Elma — karaleke", "Elma — mozaik virüsü", "Elma — pas hastalığı", "Elma — sağlıklı yaprak",
+  "Elma — siyah çürüklük", "Kabak — bakteriyel solgunluk", "Kabak — külleme", "Kabak — mildiyö",
+  "Kabak — sarı mozaik virüsü", "Kiraz — külleme", "Kiraz — sağlıklı yaprak", "Kiraz — yaprak lekesi",
+  "Mısır — gri yaprak lekesi", "Mısır — pas hastalığı", "Mısır — pas", "Mısır — rastık", "Mısır — yaprak yanıklığı",
+  "Patates — erken yanıklık", "Patates — mildiyö (geç yanıklık)", "Patates — sağlıklı yaprak",
+  "Salatalık — bakteriyel solgunluk", "Salatalık — köşeli yaprak lekesi", "Salatalık — külleme",
+  "Soya — sağlıklı yaprak", "Turunçgil — kanser (uyuz)", "Turunçgil — yeşillenme hastalığı (HLB)",
+  "Yaban mersini — sağlıklı yaprak", "Çilek — antraknoz", "Çilek — sağlıklı yaprak", "Çilek — yaprak yanıklığı",
+  "Üzüm — kıvırcık yaprak virüsü", "Üzüm — mildiyö", "Üzüm — sağlıklı yaprak", "Üzüm — siyah çürüklük",
+  "Üzüm — yaprak lekesi", "Şeftali — antraknoz", "Şeftali — karaleke", "Şeftali — monilya (kahverengi çürüklük)",
+  "Şeftali — pas", "Şeftali — sağlıklı yaprak", "Şeftali — yaprak kıvırcıklığı",
+]);
+
+// Testler ayrı bir DB dosyası kullanabilsin diye (canlı DB'ye asla dokunulmamalı).
+const DB_YOLU = process.env.TARIM_DB_YOLU || path.join(__dirname, "tarim-doktoru.db");
+const db = new Database(DB_YOLU);
 db.pragma("journal_mode = WAL");
 db.exec(`
 CREATE TABLE IF NOT EXISTS vaka (
@@ -75,6 +116,20 @@ CREATE TABLE IF NOT EXISTS sikayet (
   zaman INTEGER NOT NULL,
   durum TEXT NOT NULL DEFAULT 'acik'   -- acik | cozuldu
 );
+`);
+
+// ---- Şema göçleri (2026-08-26): eski satırlarda yeni kolonlar NULL kalır ----
+function kolonEkle(tablo, kolon, tip) {
+  const varMi = db.prepare(`PRAGMA table_info(${tablo})`).all().some(c => c.name === kolon);
+  if (!varMi) db.exec(`ALTER TABLE ${tablo} ADD COLUMN ${kolon} ${tip}`);
+}
+kolonEkle("oy", "ip_ozet", "TEXT");
+kolonEkle("vaka", "foto_sha256", "TEXT");
+kolonEkle("vaka", "vaka_uuid", "TEXT");
+db.exec(`
+CREATE INDEX IF NOT EXISTS oy_ip ON oy(ip_ozet, zaman);
+CREATE INDEX IF NOT EXISTS vaka_sha ON vaka(foto_sha256, olusturma);
+CREATE UNIQUE INDEX IF NOT EXISTS vaka_uuid_uq ON vaka(vaka_uuid) WHERE vaka_uuid IS NOT NULL;
 `);
 
 const app = express();
@@ -117,8 +172,10 @@ app.use("/foto", express.static(path.join(__dirname, "public/foto"), { maxAge: "
 app.use(express.static(path.join(__dirname, "public")));
 
 // Yüklemeler önce geçici dizine düşer; sıkıştırılıp aylık klasöre taşınır.
+const TMP_YUKLEME_DIZINI = process.env.TARIM_TMP_YUKLEME || path.join(__dirname, "tmp-yukleme");
+fs.mkdirSync(TMP_YUKLEME_DIZINI, { recursive: true });
 const depo = multer({
-  dest: path.join(__dirname, "tmp-yukleme"),
+  dest: TMP_YUKLEME_DIZINI,
   limits: { fileSize: 15 * 1024 * 1024 },
   fileFilter: (_req, file, cb) => cb(null, /image\//.test(file.mimetype)),
 });
@@ -129,13 +186,16 @@ async function sikistirVeKaydet(kaynak) {
   const klasor = new Date().toISOString().slice(0, 7); // YYYY-MM
   fs.mkdirSync(path.join(FOTO_KOK, klasor), { recursive: true });
   const ad = klasor + "/" + crypto.randomUUID() + ".jpg";
+  const hedefYol = path.join(FOTO_KOK, ad);
   await sharp(kaynak).rotate().resize(1280, 1280, { fit: "inside", withoutEnlargement: true })
-    .jpeg({ quality: 78 }).toFile(path.join(FOTO_KOK, ad));
+    .jpeg({ quality: 78 }).toFile(hedefYol);
   fs.unlink(kaynak, () => {});
+  try { fotoBoyutOnbellek += fs.statSync(hedefYol).size; } catch {}
   return ad;
 }
 
-function fotoBoyutToplam() {
+// Gerçek disk taraması (yalnız açılışta ve 6 saatlik temizlikte çalışır — pahalıdır).
+function fotoBoyutHesapla() {
   let toplam = 0;
   const gez = d => {
     for (const g of fs.readdirSync(d, { withFileTypes: true })) {
@@ -148,8 +208,16 @@ function fotoBoyutToplam() {
   return toplam;
 }
 
+// Bellek-içi sayaç (2026-08-26): /api/durum herkese açık ve her yüklemede çağrılıyordu;
+// önceden disk taraması senkron ve pahalıydı. Artık yükleme/silmede güncellenen sayaç okunur.
+let fotoBoyutOnbellek = fotoBoyutHesapla();
+function fotoBoyutToplam() { return fotoBoyutOnbellek; }
+
 function fotoSil(goreliAd) {
-  if (goreliAd) fs.unlink(path.join(FOTO_KOK, goreliAd), () => {});
+  if (!goreliAd) return;
+  const tamYol = path.join(FOTO_KOK, goreliAd);
+  try { fotoBoyutOnbellek -= fs.statSync(tamYol).size; } catch {}
+  fs.unlink(tamYol, () => {});
 }
 
 // Temizlik: (1) 60 gün oy almamış vakalar silinir, (2) yetim fotoğraflar silinir,
@@ -171,7 +239,9 @@ function temizlik() {
   };
   try { gez(FOTO_KOK, ""); } catch {}
 
-  let boyut = fotoBoyutToplam();
+  // yetim temizliği sonrası sayacı gerçek diskle senkronize et
+  fotoBoyutOnbellek = fotoBoyutHesapla();
+  let boyut = fotoBoyutOnbellek;
   if (boyut > KOTA_BAYT) {
     const adaylar = db.prepare("SELECT id, foto FROM vaka WHERE durum='oylamada' ORDER BY olusturma ASC").all();
     for (const v of adaylar) {
@@ -209,6 +279,38 @@ function bitkiKontrol(dosyaYolu) {
   });
 }
 
+function dosyaSha256(yol) {
+  return new Promise((resolve, reject) => {
+    const ozet = crypto.createHash("sha256");
+    const akis = fs.createReadStream(yol);
+    akis.on("data", d => ozet.update(d));
+    akis.on("end", () => resolve(ozet.digest("hex")));
+    akis.on("error", reject);
+  });
+}
+
+// ---- Metadata doğrulama (2026-08-26): geçersiz alanlar isteği reddetmez, null/boş kaydedilir ----
+function konumDogrula(enlemHam, boylamHam) {
+  if (enlemHam === undefined || enlemHam === null || enlemHam === "" ||
+      boylamHam === undefined || boylamHam === null || boylamHam === "")
+    return { enlem: null, boylam: null };
+  const enlem = Number(enlemHam), boylam = Number(boylamHam);
+  if (!Number.isFinite(enlem) || !Number.isFinite(boylam) ||
+      enlem < -90 || enlem > 90 || boylam < -180 || boylam > 180)
+    return { enlem: null, boylam: null };
+  return { enlem, boylam };
+}
+
+function ilDogrula(ilHam) {
+  const il = String(ilHam || "").trim().slice(0, 40);
+  return TURKIYE_ILLERI.has(il) ? il : null;
+}
+
+function modelTahminiDogrula(tahminHam) {
+  const tahmin = String(tahminHam || "").trim().slice(0, 120);
+  return MODEL_SINIFLARI.has(tahmin) ? tahmin : null;
+}
+
 // ---- Uygulamadan gönderim ----
 app.post("/api/vaka", depo.single("foto"), async (req, res) => {
   if (!req.file) return res.status(400).json({ hata: "foto gerekli" });
@@ -222,6 +324,23 @@ app.post("/api/vaka", depo.single("foto"), async (req, res) => {
   const b = req.body || {};
   if (!b.bitki || !URUNLER.hasOwnProperty(b.bitki))
     return res.status(400).json(iptal({ hata: "ürün türü zorunlu", urunler: Object.keys(URUNLER) }));
+
+  // İdempotent yeniden gönderim: istemci aynı vaka_uuid'i tekrar yollarsa aynı başarı yanıtı döner.
+  const vakaUuid = b.vaka_uuid ? (String(b.vaka_uuid).trim().slice(0, 64) || null) : null;
+  if (vakaUuid) {
+    const mevcutUuid = db.prepare("SELECT id FROM vaka WHERE vaka_uuid=?").get(vakaUuid);
+    if (mevcutUuid) { fs.unlink(req.file.path, () => {}); return res.json({ ok: true, id: mevcutUuid.id }); }
+  }
+
+  // Mükerrer fotoğraf koruması: aynı özet son 48 saatte varsa yeni kayıt açmadan aynı vakayı dön.
+  let sha256 = null;
+  try { sha256 = await dosyaSha256(req.file.path); } catch {}
+  if (sha256) {
+    const esik48s = Date.now() - 48 * 3600 * 1000;
+    const mevcutSha = db.prepare("SELECT id FROM vaka WHERE foto_sha256=? AND olusturma>?").get(sha256, esik48s);
+    if (mevcutSha) { fs.unlink(req.file.path, () => {}); return res.json({ ok: true, id: mevcutSha.id }); }
+  }
+
   if (fotoBoyutToplam() > KOTA_BAYT) {
     temizlik();
     if (fotoBoyutToplam() > KOTA_BAYT)
@@ -233,14 +352,20 @@ app.post("/api/vaka", depo.single("foto"), async (req, res) => {
   let ad;
   try { ad = await sikistirVeKaydet(req.file.path); }
   catch { return res.status(400).json(iptal({ hata: "görüntü işlenemedi" })); }
+  const { enlem, boylam } = konumDogrula(b.enlem, b.boylam);
+  const guven = Number.isFinite(Number(b.model_guven)) ? Number(b.model_guven) : null;
   const id = crypto.randomUUID();
-  db.prepare(`INSERT INTO vaka (id, foto, olusturma, enlem, boylam, il, model_tahmini, model_guven, bitki)
-              VALUES (?,?,?,?,?,?,?,?,?)`)
-    .run(id, ad, Date.now(),
-         b.enlem ? Number(b.enlem) : null,
-         b.boylam ? Number(b.boylam) : null,
-         b.il || null, b.model_tahmini || null,
-         b.model_guven ? Number(b.model_guven) : null, b.bitki);
+  try {
+    db.prepare(`INSERT INTO vaka (id, foto, olusturma, enlem, boylam, il, model_tahmini, model_guven, bitki, foto_sha256, vaka_uuid)
+                VALUES (?,?,?,?,?,?,?,?,?,?,?)`)
+      .run(id, ad, Date.now(), enlem, boylam,
+           ilDogrula(b.il), modelTahminiDogrula(b.model_tahmini), guven, b.bitki, sha256, vakaUuid);
+  } catch (hata) {
+    // eşzamanlı aynı vaka_uuid yarışı: kayıtlıyı bulup idempotent dön, değilse hatayı yükselt
+    const mevcutUuid = vakaUuid && db.prepare("SELECT id FROM vaka WHERE vaka_uuid=?").get(vakaUuid);
+    if (mevcutUuid) return res.json({ ok: true, id: mevcutUuid.id });
+    throw hata;
+  }
   res.json({ ok: true, id });
 });
 
@@ -252,12 +377,21 @@ function ozet(vakaId, asama) {
   return { oylar, toplam: oylar.reduce((s, o) => s + o.n, 0) };
 }
 
+// Eski satırlarda ip_ozet NULL'dur; hepsi tek bir "eski" IP grubu sayılır ki
+// göç öncesi kesinleşmiş/oylanmış vakalar geriye dönük olarak bozulmasın.
+function farkliIpSayisi(vakaId, asama) {
+  return db.prepare(
+    "SELECT COUNT(DISTINCT COALESCE(ip_ozet, '_eski')) c FROM oy WHERE vaka_id=? AND asama=?"
+  ).get(vakaId, asama).c;
+}
+
 function asama1Kontrol(vakaId) {
   const { oylar, toplam } = ozet(vakaId, 1);
   if (!oylar.length) return;
   const lider = oylar[0];
   if (lider.n >= ESIK1 && lider.n / toplam >= ORAN1 &&
-      !["diğer", "emin değilim"].includes(lider.teshis)) {
+      !["diğer", "emin değilim"].includes(lider.teshis) &&
+      farkliIpSayisi(vakaId, 1) >= IP_CESITLILIK_ESIGI) {
     db.prepare("UPDATE vaka SET durum='dogrulamada', aday=? WHERE id=? AND durum='oylamada'")
       .run(lider.teshis, vakaId);
   }
@@ -268,6 +402,7 @@ function asama2Kontrol(vakaId) {
   if (toplam < ESIK2) return;
   const onay = oylar.find(o => o.teshis === "onay");
   if (onay && onay.n / toplam >= ORAN2) {
+    if (farkliIpSayisi(vakaId, 2) < IP_CESITLILIK_ESIGI) return;
     const v = db.prepare("SELECT aday FROM vaka WHERE id=?").get(vakaId);
     db.prepare("UPDATE vaka SET durum='kesin', sonuc=? WHERE id=? AND durum='dogrulamada'")
       .run(v.aday, vakaId);
@@ -283,6 +418,24 @@ function kimlik(req, verilen) {
     crypto.createHash("sha256").update(gercekIp(req) + (req.headers["user-agent"] || "")).digest("hex").slice(0, 16);
 }
 
+function ipOzet(req) {
+  return crypto.createHash("sha256").update(gercekIp(req)).digest("hex").slice(0, 16);
+}
+
+// Aynı vaka+aşamaya aynı IP'den VAKA_ASAMA_IP_OY_SINIRI'ndan fazla oy verilemez.
+function ipOySiniriAsildi(vakaId, asama, ipo) {
+  const n = db.prepare("SELECT COUNT(*) n FROM oy WHERE vaka_id=? AND asama=? AND ip_ozet=?")
+    .get(vakaId, asama, ipo).n;
+  return n >= VAKA_ASAMA_IP_OY_SINIRI;
+}
+
+// IP başına günlük toplam oy sınırı (iki aşama toplamı).
+function gunlukIpSiniriAsildi(ipo) {
+  const esik = Date.now() - 24 * 3600 * 1000;
+  const n = db.prepare("SELECT COUNT(*) n FROM oy WHERE ip_ozet=? AND zaman>?").get(ipo, esik).n;
+  return n >= GUNLUK_IP_OY_SINIRI;
+}
+
 // 1. aşama oyu (çoktan seçmeli; ürün listesi + ortak seçenekler dışı reddedilir)
 app.post("/api/vaka/:id/oy", (req, res) => {
   if (!hizSiniri("oy:" + gercekIp(req), 60))
@@ -294,9 +447,12 @@ app.post("/api/vaka/:id/oy", (req, res) => {
   const gecerli = [...(URUNLER[vaka.bitki] || []), ...ORTAK_SECENEK];
   const t = (teshis || "").trim().toLocaleLowerCase("tr-TR");
   if (!gecerli.includes(t)) return res.status(400).json({ hata: "geçersiz seçenek", secenekler: gecerli });
+  const ipo = ipOzet(req);
+  if (gunlukIpSiniriAsildi(ipo)) return res.status(429).json({ hata: "günlük oy sınırına ulaşıldı" });
+  if (ipOySiniriAsildi(vaka.id, 1, ipo)) return res.status(409).json({ hata: "bu vakaya zaten oy verdiniz" });
   try {
-    db.prepare("INSERT INTO oy (vaka_id, asama, teshis, oylayan, zaman) VALUES (?,1,?,?,?)")
-      .run(vaka.id, t, kimlik(req, oylayan), Date.now());
+    db.prepare("INSERT INTO oy (vaka_id, asama, teshis, oylayan, zaman, ip_ozet) VALUES (?,1,?,?,?,?)")
+      .run(vaka.id, t, kimlik(req, oylayan), Date.now(), ipo);
   } catch { return res.status(409).json({ hata: "bu vakaya zaten oy verdiniz" }); }
   asama1Kontrol(vaka.id);
   const v = db.prepare("SELECT durum, aday FROM vaka WHERE id=?").get(vaka.id);
@@ -315,9 +471,12 @@ app.post("/api/vaka/:id/dogrula", (req, res) => {
   if (karar === "onay") oyDeger = "onay";
   else if (karar === "hayir") oyDeger = "hayir:" + (String(alternatif || "").trim().toLocaleLowerCase("tr-TR").slice(0, 60) || "belirsiz");
   else return res.status(400).json({ hata: "karar 'onay' ya da 'hayir' olmalı" });
+  const ipo = ipOzet(req);
+  if (gunlukIpSiniriAsildi(ipo)) return res.status(429).json({ hata: "günlük oy sınırına ulaşıldı" });
+  if (ipOySiniriAsildi(vaka.id, 2, ipo)) return res.status(409).json({ hata: "bu vakayı zaten değerlendirdiniz" });
   try {
-    db.prepare("INSERT INTO oy (vaka_id, asama, teshis, oylayan, zaman) VALUES (?,2,?,?,?)")
-      .run(vaka.id, oyDeger, kimlik(req, oylayan), Date.now());
+    db.prepare("INSERT INTO oy (vaka_id, asama, teshis, oylayan, zaman, ip_ozet) VALUES (?,2,?,?,?,?)")
+      .run(vaka.id, oyDeger, kimlik(req, oylayan), Date.now(), ipo);
   } catch { return res.status(409).json({ hata: "bu vakayı zaten değerlendirdiniz" }); }
   asama2Kontrol(vaka.id);
   const v = db.prepare("SELECT durum, sonuc FROM vaka WHERE id=?").get(vaka.id);
@@ -343,10 +502,11 @@ app.get("/api/harita/noktalar", (_req, res) => {
   res.json(rows);
 });
 
+// Yalnız aday (dogrulamada) ve kesin vakaları sayar; ham model_tahmini (oylamada) dahil edilmez.
 app.get("/api/harita/iller", (_req, res) => {
-  const rows = db.prepare(`SELECT il, bitki, COALESCE(sonuc, aday, model_tahmini) teshis, COUNT(*) n
-      FROM vaka WHERE il IS NOT NULL AND COALESCE(sonuc, aday, model_tahmini) IS NOT NULL
-      AND durum != 'reddedildi' GROUP BY il, bitki, teshis`).all();
+  const rows = db.prepare(`SELECT il, bitki, COALESCE(sonuc, aday) teshis, COUNT(*) n
+      FROM vaka WHERE il IS NOT NULL AND durum IN ('dogrulamada', 'kesin')
+      GROUP BY il, bitki, teshis`).all();
   const iller = {};
   for (const r of rows) {
     iller[r.il] = iller[r.il] || { toplam: 0, teshisler: [] };
